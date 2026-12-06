@@ -277,6 +277,10 @@ bun run build
 
 Run `bun run build` to produce `dist/`. The `exports` field in `package.json` points to `dist/index.{js,mjs,d.ts}`. Push a tag to trigger the GitHub Actions publish workflow (OIDC trusted publishing — no npm token needed in secrets).
 
+## Made by Present Day
+
+[Present Day](https://present.day) is a small New York studio that designs and builds apps that ship. See what else we've made, or hire us to build yours, at [present.day](https://present.day).
+
 ## License
 
-[MIT](./LICENSE) © [Present Day](https://presentday.io)
+[MIT](./LICENSE) © [Present Day](https://present.day)
