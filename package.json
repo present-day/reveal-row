@@ -56,7 +56,7 @@
     "react-dom": ">=18.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@storybook/addon-a11y": "^11.0.1",
     "@storybook/react-vite": "^11.0.1",
     "@tailwindcss/vite": "^4.3.3",
