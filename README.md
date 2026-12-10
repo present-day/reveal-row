@@ -14,6 +14,12 @@ The swipe-to-reveal pattern every mobile inbox and to-do list has made second na
 
 <img width="295" height="640" alt="RevealRow demo — swiping a list row to reveal actions" src="https://github.com/user-attachments/assets/932021d4-5224-479f-9df9-c7045bf12afb" />
 
+## In Cue Quest
+
+[Cue Quest](https://cue.quest), our free map of bars and billiard spots with pool tables, uses RevealRow in its notifications. Swipe a row left for Mark read, Profile and Message, or right to hide it.
+
+<img src="https://raw.githubusercontent.com/present-day/reveal-row/main/docs/images/cue-quest-notifications.gif" width="390" alt="Cue Quest's notifications list: the first row swipes left to reveal Mark read, Profile and Message, then right to reveal a red Hide action, then closes" />
+
 ## What it looks like
 
 Every screenshot below is a [Storybook](https://present-day.github.io/reveal-row/) story, so you can swipe the real thing.
