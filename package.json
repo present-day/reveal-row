@@ -57,8 +57,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@storybook/addon-a11y": "^10.6.0",
-    "@storybook/react-vite": "^10.6.0",
+    "@storybook/addon-a11y": "^11.0.1",
+    "@storybook/react-vite": "^11.0.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "^16.3.2",
