@@ -24,6 +24,13 @@ The swipe-to-reveal pattern every mobile inbox and to-do list has made second na
 
 Every screenshot below is a [Storybook](https://present-day.github.io/reveal-row/) story, so you can swipe the real thing.
 
+<picture>
+  <source srcset="https://raw.githubusercontent.com/present-day/reveal-row/main/docs/images/options.webp" type="image/webp" />
+  <img src="https://raw.githubusercontent.com/present-day/reveal-row/main/docs/images/options.gif" width="792" alt="Six rows, each labeled with its options, swipe open and closed twice, in light mode and then dark: a right-only row reveals Delete, a left-only row reveals Pin, a row with both sides reveals Delete and then Pin, a row with three actions reveals Delete, Pin and Archive, and two cards with actionPlacement behind slide away to uncover round Share and Archive buttons, and a Pin button on the left for the second" />
+</picture>
+
+The [Overview](https://present-day.github.io/reveal-row/?path=/story/revealrow--overview) story shows the same rows.
+
 <p>
 <img src="https://raw.githubusercontent.com/present-day/reveal-row/main/docs/images/right-mode-closed.png" width="280" alt="A dark list of rows at rest, each with a small drag handle on the right edge" />
 <img src="https://raw.githubusercontent.com/present-day/reveal-row/main/docs/images/right-mode-revealed.png" width="280" alt="The same list with the first row swiped left, revealing a red Delete action on the right" />
