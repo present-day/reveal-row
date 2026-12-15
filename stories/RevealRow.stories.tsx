@@ -926,3 +926,84 @@ export const BehindRevealBothSides: Story = {
   argTypes: countArgTypes,
   render: (args) => <BehindBothDemo {...args} />,
 }
+
+const noop = () => {}
+
+const OVERVIEW_INLINE = [
+  {
+    label: 'right only (mode="right")',
+    right: 1,
+    title: 'Send invoice to Acme Co.',
+    subtitle: 'Due tomorrow',
+  },
+  {
+    label: 'left only (mode="left")',
+    left: 1,
+    title: 'Review pull request #42',
+    subtitle: 'Assigned to you',
+  },
+  {
+    label: 'left and right (mode="both")',
+    left: 1,
+    right: 1,
+    title: 'Update staging environment',
+    subtitle: '3 hours ago',
+  },
+  {
+    label: 'several actions on one side',
+    right: 3,
+    title: 'Call with design team',
+    subtitle: 'Friday at 2pm',
+  },
+]
+
+function OverviewCaption({ children }: { children: ReactNode }) {
+  return (
+    <figcaption className="mb-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+      {children}
+    </figcaption>
+  )
+}
+
+/** Every option at once, as captured for the README. */
+export const Overview: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div className="grid w-max grid-cols-[360px_360px] gap-x-8 gap-y-5">
+      {OVERVIEW_INLINE.map(({ label, left, right, title, subtitle }, i) => (
+        <figure key={label} className="m-0">
+          <OverviewCaption>{label}</OverviewCaption>
+          <Card>
+            <RevealRow
+              showHandle={false}
+              left={inlineActions('left', left, i, noop, true, true)}
+              right={inlineActions('right', right, i, noop, true, true)}
+            >
+              <ItemContent title={title} subtitle={subtitle} />
+            </RevealRow>
+          </Card>
+        </figure>
+      ))}
+      {SESSIONS.slice(0, 2).map((session, i) => (
+        <figure key={session.id} className="m-0">
+          <OverviewCaption>
+            {i === 0
+              ? 'actionPlacement="behind"'
+              : 'actionPlacement="behind", both sides'}
+          </OverviewCaption>
+          <div className="rounded-[var(--row-radius)] bg-zinc-900 py-1">
+            <RevealRow
+              showHandle={false}
+              actionPlacement={ACTION_PLACEMENT.behind}
+              classNames={{ main: 'px-2 py-1' }}
+              left={behindActions('left', i, session.id, noop)}
+              right={behindActions('right', 2, session.id, noop)}
+            >
+              <SessionCard {...session} />
+            </RevealRow>
+          </div>
+        </figure>
+      ))}
+    </div>
+  ),
+}
