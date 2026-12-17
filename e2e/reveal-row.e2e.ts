@@ -145,6 +145,16 @@ test.describe('keyboard', () => {
     })
 })
 
+test('a custom handle gets its click and key press', async ({ page }) => {
+  await page.goto('/?handle')
+  await button(page, 'Menu Message 1').click()
+  await expect(page.getByTestId('log')).toContainText('Menu Message 1')
+  await page.waitForTimeout(1000)
+  await expectPosition(page, 'center')
+  await button(page, 'Menu Message 2').press('Enter')
+  await expect(page.getByTestId('log')).toContainText('Menu Message 2')
+})
+
 test('a row itself is not a keyboard stop', async ({ page }) => {
   await page.goto('/')
   const onRow = () =>
@@ -193,6 +203,41 @@ test.describe('interrupting', () => {
     await page.waitForTimeout(1200)
     await settled(row(page))
     await expect(row(page)).not.toHaveAttribute('data-reveal-position', 'right')
+  })
+
+  for (const query of ['/?slow', '/?slow&disabled'])
+    test(`a tap doesn't stop a reveal (${query})`, async ({ page }, {
+      project,
+    }) => {
+      test.skip(project.name !== 'touch')
+      await page.goto(query)
+      const { x, y } = await centerOf(row(page))
+      await button(page, 'Reveal right').evaluate((el: HTMLElement) =>
+        el.click(),
+      )
+      await page.waitForTimeout(200)
+      await page.touchscreen.tap(x, y)
+      await page.waitForTimeout(1500)
+      await expectPosition(page, 'right')
+    })
+
+  test('lets go when the touched element is gone', async ({ page }, {
+    project,
+  }) => {
+    test.skip(project.name !== 'touch')
+    await page.goto('/?slow&remount')
+    const { x, y } = await centerOf(
+      page.getByText('Message 1', { exact: true }),
+    )
+    await button(page, 'Reveal right').evaluate((el: HTMLElement) => el.click())
+    await page.waitForTimeout(150)
+    const touch = await finger(page)
+    await touch.down({ x, y })
+    await page.waitForTimeout(100)
+    await touch.up()
+    await page.waitForTimeout(1500)
+    await expectPosition(page, 'right')
+    await expect(row(page)).toHaveCSS('scroll-snap-type', 'x mandatory')
   })
 
   test('closing mid-reveal closes', async ({ page }) => {

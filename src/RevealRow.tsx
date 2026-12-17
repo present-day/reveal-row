@@ -48,12 +48,13 @@ function getMaxScroll(el: HTMLElement) {
 
 // RTL scrolls from 0 down to negative values. The row works in distance from
 // the leading edge, so every read and write of scrollLeft goes through these.
-function getOffset(el: HTMLElement) {
-  return Math.abs(el.scrollLeft)
-}
-
 function scrollSign(el: HTMLElement) {
   return getComputedStyle(el).direction === 'rtl' ? -1 : 1
+}
+
+// Safari also reports the stretch past the leading edge, as the opposite sign.
+function getOffset(el: HTMLElement) {
+  return Math.max(0, el.scrollLeft * scrollSign(el))
 }
 
 function setOffset(el: HTMLElement, offset: number) {
@@ -257,7 +258,10 @@ function RevealRowInner({
   const originalSnapRef = useRef('')
   /** The user stopped an animation, so snapping is still off until they let go. */
   const takenOverRef = useRef(false)
-  const touchingRef = useRef(false)
+  const takenOverAtRef = useRef(0)
+  /** Finishes the animation that was taken over, if the user didn't scroll. */
+  const resumeRef = useRef<() => void>(() => {})
+  const touchesRef = useRef(new Set<number>())
 
   const readPosition = useCallback((): RevealPosition => {
     const el = containerRef.current
@@ -291,6 +295,11 @@ function RevealRowInner({
     // CSS scroll snap will handle the final positioning
     setOffset(el, closed)
   }, [getWL, getWR, mode])
+
+  const cancelPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current)
+    peekTimerRef.current = null
+  }, [])
 
   const scrollToPosition = useCallback(
     (target: number, animationOptions: AnimationConfig) => {
@@ -455,6 +464,8 @@ function RevealRowInner({
       const el = containerRef.current
       if (!el) return
 
+      cancelPeek()
+      resumeRef.current = () => closeRow(animated)
       const m = getMaxScroll(el)
       const closed = getScrollClosed(getWL(), getWR(), m, mode)
       const animConfig = resolveAnimationConfig(
@@ -520,6 +531,8 @@ function RevealRowInner({
         animationPreset,
         animationConfig,
       )
+      cancelPeek()
+      resumeRef.current = () => revealRow(position, animated)
       scrollToPosition(targetScroll, animConfig)
 
       // Update position after animation or immediately if no animation
@@ -551,19 +564,26 @@ function RevealRowInner({
 
   // Snapping is off while an animation runs, and switching it back on under a
   // finger would jump the row. So it stays off until the user's own scroll has
-  // stopped, and the row then glides to the nearest stop.
+  // stopped, and the row then glides to the nearest stop. After a mere tap, it
+  // carries on to where it was going.
   const settleSoon = useCallback(() => {
     if (settleTimerRef.current !== null) clearTimeout(settleTimerRef.current)
     settleTimerRef.current = null
-    if (touchingRef.current) return
+    if (touchesRef.current.size > 0) return
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null
-      revealRow(readPosition())
+      const el = containerRef.current
+      if (!el) return
+      const moved = Math.abs(getOffset(el) - takenOverAtRef.current) > 1
+      if (moved) revealRow(readPosition())
+      else resumeRef.current()
     }, SCROLL_REVEAL_DEBOUNCE_MS)
   }, [readPosition, revealRow])
 
   const takeOver = useCallback(() => {
-    if (!isAnimatingRef.current) return
+    const el = containerRef.current
+    if (!el || !isAnimatingRef.current || takenOverRef.current) return
+    if (peekTimerRef.current !== null) resumeRef.current = closeRow
     for (const ref of [finalizeTimerRef, peekTimerRef, settleTimerRef]) {
       if (ref.current !== null) clearTimeout(ref.current)
       ref.current = null
@@ -571,27 +591,42 @@ function RevealRowInner({
     if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current)
     rafIdRef.current = null
     takenOverRef.current = true
+    takenOverAtRef.current = getOffset(el)
     settleSoon()
-  }, [settleSoon])
+  }, [closeRow, settleSoon])
 
-  const handleTouchStart = useCallback(() => {
-    touchingRef.current = true
-    takeOver()
-  }, [takeOver])
-
-  const handleTouchEnd = useCallback(
+  const handleTouchStart = useCallback(
     (e: TouchEvent) => {
-      touchingRef.current = e.touches.length > 0
-      if (takenOverRef.current) settleSoon()
+      if (disabled) return
+      const { target } = e
+      const touches = touchesRef.current
+      for (const { identifier } of Array.from(e.changedTouches))
+        touches.add(identifier)
+      takeOver()
+      // On the target itself: if a render removes it while it's held, its
+      // events no longer reach the row.
+      const onEnd = (ended: Event) => {
+        const { changedTouches, targetTouches } = ended as globalThis.TouchEvent
+        for (const { identifier } of Array.from(changedTouches))
+          touches.delete(identifier)
+        if (targetTouches.length === 0) {
+          target.removeEventListener('touchend', onEnd)
+          target.removeEventListener('touchcancel', onEnd)
+        }
+        if (takenOverRef.current) settleSoon()
+      }
+      target.addEventListener('touchend', onEnd)
+      target.addEventListener('touchcancel', onEnd)
     },
-    [settleSoon],
+    [disabled, settleSoon, takeOver],
   )
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
+      if (disabled) return
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) takeOver()
     },
-    [takeOver],
+    [disabled, takeOver],
   )
 
   // Keyboard support: tabbing into an off-screen action column snaps it
@@ -703,7 +738,6 @@ function RevealRowInner({
     [emitReveal, getWL, getWR, mode, onScrollProp, settleSoon],
   )
 
-  const customHandle = handleOverride !== undefined
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
       const t = e.target as Node | null
@@ -714,25 +748,27 @@ function RevealRowInner({
       }
       // A click from the keyboard is never the tail of a swipe.
       const fromKeyboard = e.detail === 0 && e.nativeEvent.isTrusted
-      const onOwnHandle = customHandle && handleStripRef.current?.contains(t)
-      if (swipedRef.current && !fromKeyboard && !onOwnHandle) {
+      const onHandle = !!t && !!handleStripRef.current?.contains(t)
+      const control =
+        t instanceof globalThis.Element
+          ? t.closest('a, button, input, select, textarea, [role="button"]')
+          : null
+      // A custom handle's button does something of its own with the click.
+      const onHandleControl =
+        onHandle && handleStripRef.current?.contains(control)
+      if (swipedRef.current && !fromKeyboard && !onHandleControl) {
         e.preventDefault()
         e.stopPropagation()
         swipedRef.current = false
         return
       }
-      if (
-        peekOnHandleTap &&
-        t &&
-        handleStripRef.current?.contains(t) &&
-        peekActions()
-      ) {
+      if (peekOnHandleTap && onHandle && peekActions() && !onHandleControl) {
         // The tap was aimed at the handle, not the row content.
         e.preventDefault()
         e.stopPropagation()
       }
     },
-    [customHandle, peekActions, peekOnHandleTap],
+    [peekActions, peekOnHandleTap],
   )
 
   // `100%` for the main track (not `1fr`) so total row width > viewport: otherwise both
@@ -756,20 +792,23 @@ function RevealRowInner({
       handleOverride
     ) : (
       <>
-        <span
-          className="sr-only"
-          style={{
-            position: 'absolute',
-            width: 1,
-            height: 1,
-            padding: 0,
-            margin: -1,
-            overflow: 'hidden',
-            clip: 'rect(0,0,0,0)',
-            border: 0,
-          }}
-        >
-          {handleAriaLabel}
+        {/* Without a positioned parent, the hidden label widens the page. */}
+        <span style={{ position: 'relative' }}>
+          <span
+            className="sr-only"
+            style={{
+              position: 'absolute',
+              width: 1,
+              height: 1,
+              padding: 0,
+              margin: -1,
+              overflow: 'hidden',
+              clip: 'rect(0,0,0,0)',
+              border: 0,
+            }}
+          >
+            {handleAriaLabel}
+          </span>
         </span>
         <span className={classNames.handleIcon} aria-hidden>
           <DefaultHandleIcon />
@@ -785,8 +824,6 @@ function RevealRowInner({
       className={classNames.handleContainer}
       data-reveal-row-handle
       style={{
-        // Holds the visually hidden label, which would otherwise widen the page.
-        position: 'relative',
         flexShrink: 0,
         alignSelf: 'stretch',
         display: 'flex',
@@ -844,8 +881,6 @@ function RevealRowInner({
       onFocus={handleRootFocus}
       onBlur={handleRootBlur}
       onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
       onWheel={handleWheel}
       style={{
         ...(disabled ? rootScrollStyleDisabled : rootScrollStyle),

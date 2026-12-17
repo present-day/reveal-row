@@ -21,6 +21,7 @@ function Row({
   say: (line: string) => void
   handle?: React.Ref<RevealRowHandle>
 }) {
+  const [touched, setTouched] = React.useState(0)
   const action = (label: string) => (
     <button
       type="button"
@@ -35,6 +36,15 @@ function Row({
     <RevealRow
       ref={handle}
       actionPlacement={placement}
+      disabled={params.has('disabled')}
+      resetWhenDisabled={false}
+      handle={
+        params.has('handle') ? (
+          <button type="button" onClick={() => say(`Menu ${name}`)}>
+            Menu {name}
+          </button>
+        ) : undefined
+      }
       animationConfig={
         params.has('slow') ? { duration: 1000, easing: 'ease-out' } : undefined
       }
@@ -56,9 +66,10 @@ function Row({
       <button
         type="button"
         className="content"
+        onTouchStart={() => params.has('remount') && setTouched(touched + 1)}
         onClick={() => say(`Open ${name}`)}
       >
-        {name}
+        <span key={touched}>{name}</span>
       </button>
     </RevealRow>
   )
