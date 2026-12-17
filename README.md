@@ -64,7 +64,29 @@ Peer dependencies: `react`, `react-dom` (v18 or v19).
 
 ```tsx
 import { RevealRow } from '@present-day/reveal-row'
+import { useState } from 'react'
 
+export default function App() {
+  const [items, setItems] = useState(['Milk', 'Eggs', 'Bread'])
+
+  return items.map((item) => (
+    <RevealRow
+      key={item}
+      right={
+        <button onClick={() => setItems(items.filter((i) => i !== item))}>
+          Delete {item}
+        </button>
+      }
+    >
+      <p>{item}</p>
+    </RevealRow>
+  ))
+}
+```
+
+Swipe a row left to reveal its button. Pass `left`, `right` or both:
+
+```tsx
 // Right mode — swipe left to reveal
 <RevealRow right={<button onClick={handleDelete}>Delete</button>}>
   <MyRowContent />
@@ -282,6 +304,8 @@ Set it on `:root` or any ancestor: `[data-reveal-mode] { --reveal-row-action-min
 bun run storybook   # http://localhost:6006 (toolbar: Theme)
 bun run test
 bun run build
+bun run test:e2e   # Chromium, Firefox and WebKit; run `bunx playwright install` once first
+bun run test:size   # fails when the gzipped size is over its budget
 ```
 
 **Testing on a phone** — swipe gestures are easiest to judge without the Storybook manager UI around the story. Open a story's standalone iframe instead, e.g. `http://<your-lan-ip>:6006/iframe.html?id=revealrow--multiple-actions` locally, or [the deployed one](https://present-day.github.io/reveal-row/iframe.html?id=revealrow--multiple-actions). Every story shows its own event log at the bottom of the screen.
