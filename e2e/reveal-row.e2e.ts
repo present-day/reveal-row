@@ -188,6 +188,26 @@ test.describe('interrupting', () => {
     await expectPosition(page, 'center')
   })
 
+  test('a finger back down before the row settles holds it', async ({ page }, {
+    project,
+  }) => {
+    test.skip(project.name !== 'touch')
+    await page.goto('/?slow')
+    const { x, y } = await centerOf(row(page))
+    await button(page, 'Reveal right').click()
+    await page.waitForTimeout(200)
+    await swipe(page, { x, y }, { x: x + 30, y }, 4)
+    await page.waitForTimeout(40)
+    const touch = await finger(page)
+    await touch.down({ x, y })
+    await page.waitForTimeout(50)
+    const read = () => row(page).evaluate((el) => el.scrollLeft)
+    const held = await read()
+    await page.waitForTimeout(600)
+    expect(Math.abs((await read()) - held)).toBeLessThanOrEqual(1)
+    await touch.up()
+  })
+
   test('a wheel takes over a reveal under way', async ({ page }, {
     project,
   }) => {
@@ -295,6 +315,17 @@ test.describe('right to left', () => {
       await expectShown(button(page, name))
     }
   })
+})
+
+test("the handle's hidden label takes no room", async ({ page }) => {
+  await page.goto('/')
+  const strip = page.locator('[data-reveal-row-handle]').first()
+  const width = () => strip.evaluate((el) => el.getBoundingClientRect().width)
+  const before = await width()
+  await page.addStyleTag({
+    content: '[data-reveal-row-handle] { gap: 12px }',
+  })
+  expect(await width()).toBe(before)
 })
 
 test('rows never make the page scroll sideways', async ({ page }) => {

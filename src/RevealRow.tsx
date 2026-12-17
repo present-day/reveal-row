@@ -582,7 +582,11 @@ function RevealRowInner({
 
   const takeOver = useCallback(() => {
     const el = containerRef.current
-    if (!el || !isAnimatingRef.current || takenOverRef.current) return
+    if (!el || !isAnimatingRef.current) return
+    if (takenOverRef.current) {
+      settleSoon()
+      return
+    }
     if (peekTimerRef.current !== null) resumeRef.current = closeRow
     for (const ref of [finalizeTimerRef, peekTimerRef, settleTimerRef]) {
       if (ref.current !== null) clearTimeout(ref.current)
@@ -792,23 +796,21 @@ function RevealRowInner({
       handleOverride
     ) : (
       <>
-        {/* Without a positioned parent, the hidden label widens the page. */}
-        <span style={{ position: 'relative' }}>
-          <span
-            className="sr-only"
-            style={{
-              position: 'absolute',
-              width: 1,
-              height: 1,
-              padding: 0,
-              margin: -1,
-              overflow: 'hidden',
-              clip: 'rect(0,0,0,0)',
-              border: 0,
-            }}
-          >
-            {handleAriaLabel}
-          </span>
+        <span
+          className="sr-only"
+          style={{
+            // Absolute, it would widen the page or need a positioned parent.
+            position: 'fixed',
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: 'hidden',
+            clip: 'rect(0,0,0,0)',
+            border: 0,
+          }}
+        >
+          {handleAriaLabel}
         </span>
         <span className={classNames.handleIcon} aria-hidden>
           <DefaultHandleIcon />
