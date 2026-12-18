@@ -60,14 +60,14 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.10",
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.66.0",
     "@storybook/addon-a11y": "^11.0.1",
     "@storybook/react-vite": "^11.0.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitest/coverage-istanbul": "^5.0.1",
@@ -79,7 +79,7 @@
     "tailwindcss": "^4.3.3",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
   }
 }
