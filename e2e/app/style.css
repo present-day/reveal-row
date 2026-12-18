@@ -1,0 +1,48 @@
+body {
+  margin: 0;
+  font:
+    1rem / 1.4 system-ui,
+    sans-serif;
+}
+h1 {
+  margin: 0.5rem;
+  font-size: 1.25rem;
+}
+.list {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.content {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px;
+  border: 0;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  text-align: start;
+}
+.actions {
+  display: flex;
+  height: 100%;
+}
+.action {
+  min-width: 88px;
+  padding: 0 12px;
+  border: 0;
+  background: #7a1f1f;
+  color: #fff;
+  font: inherit;
+}
+.action:focus-visible,
+.content:focus-visible {
+  outline: 3px solid #1668dc;
+  outline-offset: -3px;
+}
+output {
+  overflow-wrap: anywhere;
+}

@@ -5,7 +5,9 @@ import type {
   FocusEvent,
   ForwardedRef,
   MouseEvent,
+  TouchEvent,
   UIEvent,
+  WheelEvent,
 } from 'react'
 import {
   forwardRef,
@@ -42,6 +44,21 @@ function cx(...parts: (string | undefined)[]) {
 
 function getMaxScroll(el: HTMLElement) {
   return Math.max(0, el.scrollWidth - el.clientWidth)
+}
+
+// RTL scrolls from 0 down to negative values. The row works in distance from
+// the leading edge, so every read and write of scrollLeft goes through these.
+function scrollSign(el: HTMLElement) {
+  return getComputedStyle(el).direction === 'rtl' ? -1 : 1
+}
+
+// Safari also reports the stretch past the leading edge, as the opposite sign.
+function getOffset(el: HTMLElement) {
+  return Math.max(0, el.scrollLeft * scrollSign(el))
+}
+
+function setOffset(el: HTMLElement, offset: number) {
+  el.scrollLeft = offset * scrollSign(el)
 }
 
 function resolveMode(
@@ -147,13 +164,23 @@ const rootScrollStyleDisabled: CSSProperties = {
 // would collapse the snap points, so the columns carry no snap alignment and
 // an inert marker in each column's natural cell provides it instead. Every
 // item gets an explicit cell so the markers can share one with their column.
-const behindLeft: CSSProperties = { position: 'sticky', left: 0, zIndex: 0 }
-const behindRight: CSSProperties = { position: 'sticky', right: 0, zIndex: 0 }
+const behindLeft: CSSProperties = {
+  position: 'sticky',
+  insetInlineStart: 0,
+  zIndex: 0,
+}
+const behindRight: CSSProperties = {
+  position: 'sticky',
+  insetInlineEnd: 0,
+  zIndex: 0,
+}
 const behindMain: CSSProperties = { position: 'relative', zIndex: 1 }
 const behindMarker: CSSProperties = { gridRow: 1, pointerEvents: 'none' }
 
 const snapStart: CSSProperties = { scrollSnapAlign: 'start' }
 const snapEnd: CSSProperties = { scrollSnapAlign: 'end' }
+// A flick that closes the row stops there instead of opening the other side.
+const snapMain: CSSProperties = { ...snapStart, scrollSnapStop: 'always' }
 
 type InnerProps = RevealRowProps & {
   forwardedRef: ForwardedRef<RevealRowHandle>
@@ -229,12 +256,18 @@ function RevealRowInner({
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const finalizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const originalSnapRef = useRef('')
+  /** The user stopped an animation, so snapping is still off until they let go. */
+  const takenOverRef = useRef(false)
+  const takenOverAtRef = useRef(0)
+  /** Finishes the animation that was taken over, if the user didn't scroll. */
+  const resumeRef = useRef<() => void>(() => {})
+  const touchesRef = useRef(new Set<number>())
 
   const readPosition = useCallback((): RevealPosition => {
     const el = containerRef.current
     if (!el) return REVEAL_POSITION.center
     return getRevealFromScroll(
-      el.scrollLeft,
+      getOffset(el),
       getMaxScroll(el),
       getWL(),
       getWR(),
@@ -260,20 +293,21 @@ function RevealRowInner({
 
     // For immediate scroll, we can use the default behavior
     // CSS scroll snap will handle the final positioning
-    el.scrollLeft = closed
+    setOffset(el, closed)
   }, [getWL, getWR, mode])
 
+  const cancelPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current)
+    peekTimerRef.current = null
+  }, [])
+
   const scrollToPosition = useCallback(
-    (targetScrollLeft: number, animationOptions: AnimationConfig) => {
+    (target: number, animationOptions: AnimationConfig) => {
       const el = containerRef.current
       if (!el) return
 
       const { duration, easing } = animationOptions
-
-      if (duration === 0) {
-        el.scrollLeft = targetScrollLeft
-        return
-      }
+      const sign = scrollSign(el)
 
       // Cancel any existing animation
       if (rafIdRef.current !== null) {
@@ -288,20 +322,14 @@ function RevealRowInner({
         clearTimeout(finalizeTimerRef.current)
         finalizeTimerRef.current = null
       }
-
-      // Disable scroll snap during animation. Only capture the original value
-      // when no animation is in flight — mid-animation it reads back our own
-      // 'none' and would get restored permanently.
-      if (!isAnimatingRef.current) {
-        originalSnapRef.current = el.style.scrollSnapType
-      }
-      isAnimatingRef.current = true
-      el.style.scrollSnapType = 'none'
+      takenOverRef.current = false
 
       const finish = () => {
-        el.scrollLeft = targetScrollLeft
-        el.style.scrollSnapType = originalSnapRef.current || 'x mandatory'
-        isAnimatingRef.current = false
+        el.scrollLeft = target * sign
+        if (isAnimatingRef.current) {
+          el.style.scrollSnapType = originalSnapRef.current || 'x mandatory'
+          isAnimatingRef.current = false
+        }
         if (rafIdRef.current !== null) {
           cancelAnimationFrame(rafIdRef.current)
           rafIdRef.current = null
@@ -312,12 +340,26 @@ function RevealRowInner({
         }
       }
 
+      if (duration === 0) {
+        finish()
+        return
+      }
+
+      // Disable scroll snap during animation. Only capture the original value
+      // when no animation is in flight — mid-animation it reads back our own
+      // 'none' and would get restored permanently.
+      if (!isAnimatingRef.current) {
+        originalSnapRef.current = el.style.scrollSnapType
+      }
+      isAnimatingRef.current = true
+      el.style.scrollSnapType = 'none'
+
       // rAF is frozen on hidden/occluded pages — guarantee the animation
       // completes (and snap is restored) via a timer fallback.
       finalizeTimerRef.current = setTimeout(finish, duration + 100)
 
-      const startScrollLeft = el.scrollLeft
-      const distance = targetScrollLeft - startScrollLeft
+      const start = getOffset(el)
+      const distance = target - start
       const startTime = performance.now()
 
       const animate = (currentTime: number) => {
@@ -349,7 +391,7 @@ function RevealRowInner({
           }
         }
 
-        el.scrollLeft = startScrollLeft + distance * easedProgress
+        el.scrollLeft = (start + distance * easedProgress) * sign
 
         if (progress < 1) {
           rafIdRef.current = requestAnimationFrame(animate)
@@ -382,7 +424,7 @@ function RevealRowInner({
     const wL = getWL()
     const wR = getWR()
     const closed = getScrollClosed(wL, wR, m, mode)
-    if (Math.abs(el.scrollLeft - closed) > restEpsilon) return false
+    if (Math.abs(getOffset(el) - closed) > restEpsilon) return false
 
     // Peek toward the handle's side when that side has actions, otherwise
     // toward whichever side exists.
@@ -422,6 +464,8 @@ function RevealRowInner({
       const el = containerRef.current
       if (!el) return
 
+      cancelPeek()
+      resumeRef.current = () => closeRow(animated)
       const m = getMaxScroll(el)
       const closed = getScrollClosed(getWL(), getWR(), m, mode)
       const animConfig = resolveAnimationConfig(
@@ -487,6 +531,8 @@ function RevealRowInner({
         animationPreset,
         animationConfig,
       )
+      cancelPeek()
+      resumeRef.current = () => revealRow(position, animated)
       scrollToPosition(targetScroll, animConfig)
 
       // Update position after animation or immediately if no animation
@@ -516,6 +562,77 @@ function RevealRowInner({
     [closeRow, revealRow],
   )
 
+  // Snapping is off while an animation runs, and switching it back on under a
+  // finger would jump the row. So it stays off until the user's own scroll has
+  // stopped, and the row then glides to the nearest stop. After a mere tap, it
+  // carries on to where it was going.
+  const settleSoon = useCallback(() => {
+    if (settleTimerRef.current !== null) clearTimeout(settleTimerRef.current)
+    settleTimerRef.current = null
+    if (touchesRef.current.size > 0) return
+    settleTimerRef.current = setTimeout(() => {
+      settleTimerRef.current = null
+      const el = containerRef.current
+      if (!el) return
+      const moved = Math.abs(getOffset(el) - takenOverAtRef.current) > 1
+      if (moved) revealRow(readPosition())
+      else resumeRef.current()
+    }, SCROLL_REVEAL_DEBOUNCE_MS)
+  }, [readPosition, revealRow])
+
+  const takeOver = useCallback(() => {
+    const el = containerRef.current
+    if (!el || !isAnimatingRef.current) return
+    if (takenOverRef.current) {
+      settleSoon()
+      return
+    }
+    if (peekTimerRef.current !== null) resumeRef.current = closeRow
+    for (const ref of [finalizeTimerRef, peekTimerRef, settleTimerRef]) {
+      if (ref.current !== null) clearTimeout(ref.current)
+      ref.current = null
+    }
+    if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current)
+    rafIdRef.current = null
+    takenOverRef.current = true
+    takenOverAtRef.current = getOffset(el)
+    settleSoon()
+  }, [closeRow, settleSoon])
+
+  const handleTouchStart = useCallback(
+    (e: TouchEvent) => {
+      if (disabled) return
+      const { target } = e
+      const touches = touchesRef.current
+      for (const { identifier } of Array.from(e.changedTouches))
+        touches.add(identifier)
+      takeOver()
+      // On the target itself: if a render removes it while it's held, its
+      // events no longer reach the row.
+      const onEnd = (ended: Event) => {
+        const { changedTouches, targetTouches } = ended as globalThis.TouchEvent
+        for (const { identifier } of Array.from(changedTouches))
+          touches.delete(identifier)
+        if (targetTouches.length === 0) {
+          target.removeEventListener('touchend', onEnd)
+          target.removeEventListener('touchcancel', onEnd)
+        }
+        if (takenOverRef.current) settleSoon()
+      }
+      target.addEventListener('touchend', onEnd)
+      target.addEventListener('touchcancel', onEnd)
+    },
+    [disabled, settleSoon, takeOver],
+  )
+
+  const handleWheel = useCallback(
+    (e: WheelEvent) => {
+      if (disabled) return
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) takeOver()
+    },
+    [disabled, takeOver],
+  )
+
   // Keyboard support: tabbing into an off-screen action column snaps it
   // cleanly into view (instead of the browser's un-snapped scroll-into-view),
   // and a focus-initiated reveal closes again once focus leaves the row.
@@ -530,9 +647,12 @@ function RevealRowInner({
       } else if (rightRef.current?.contains(t)) {
         focusRevealedRef.current = true
         revealRow(REVEAL_POSITION.right)
+      } else if (focusRevealedRef.current) {
+        focusRevealedRef.current = false
+        closeRow()
       }
     },
-    [revealRow],
+    [closeRow, revealRow],
   )
 
   const handleRootBlur = useCallback(
@@ -553,7 +673,7 @@ function RevealRowInner({
     const el = containerRef.current
     if (!el) return
     if (!hasAppliedInitialScroll.current) {
-      el.scrollLeft = getWL()
+      setOffset(el, getWL())
       hasAppliedInitialScroll.current = true
     }
   }, [mode, getWL])
@@ -603,20 +723,23 @@ function RevealRowInner({
       const m = getMaxScroll(el)
       const wL = getWL()
       const wR = getWR()
-      const pos = getRevealFromScroll(el.scrollLeft, m, wL, wR, mode)
+      const pos = getRevealFromScroll(getOffset(el), m, wL, wR, mode)
       const closed = getScrollClosed(wL, wR, m, mode)
-      if (Math.abs(el.scrollLeft - closed) > restEpsilon) {
+      if (Math.abs(getOffset(el) - closed) > restEpsilon) {
         swipedRef.current = true
       }
+      if (takenOverRef.current) settleSoon()
       if (debounceTimer.current) {
         clearTimeout(debounceTimer.current)
       }
       debounceTimer.current = setTimeout(() => {
         debounceTimer.current = null
+        // Back at rest, so the next click is a fresh one.
+        if (pos === REVEAL_POSITION.center) swipedRef.current = false
         emitReveal(pos)
       }, SCROLL_REVEAL_DEBOUNCE_MS)
     },
-    [emitReveal, getWL, getWR, mode, onScrollProp],
+    [emitReveal, getWL, getWR, mode, onScrollProp, settleSoon],
   )
 
   const onClickCapture = useCallback(
@@ -627,18 +750,23 @@ function RevealRowInner({
           return
         }
       }
-      if (swipedRef.current) {
+      // A click from the keyboard is never the tail of a swipe.
+      const fromKeyboard = e.detail === 0 && e.nativeEvent.isTrusted
+      const onHandle = !!t && !!handleStripRef.current?.contains(t)
+      const control =
+        t instanceof globalThis.Element
+          ? t.closest('a, button, input, select, textarea, [role="button"]')
+          : null
+      // A custom handle's button does something of its own with the click.
+      const onHandleControl =
+        onHandle && handleStripRef.current?.contains(control)
+      if (swipedRef.current && !fromKeyboard && !onHandleControl) {
         e.preventDefault()
         e.stopPropagation()
         swipedRef.current = false
         return
       }
-      if (
-        peekOnHandleTap &&
-        t &&
-        handleStripRef.current?.contains(t) &&
-        peekActions()
-      ) {
+      if (peekOnHandleTap && onHandle && peekActions() && !onHandleControl) {
         // The tap was aimed at the handle, not the row content.
         e.preventDefault()
         e.stopPropagation()
@@ -671,7 +799,8 @@ function RevealRowInner({
         <span
           className="sr-only"
           style={{
-            position: 'absolute',
+            // Absolute, it would widen the page or need a positioned parent.
+            position: 'fixed',
             width: 1,
             height: 1,
             padding: 0,
@@ -716,7 +845,7 @@ function RevealRowInner({
         ...(behind
           ? { ...behindMain, gridRow: 1, gridColumn: hasL ? 2 : 1 }
           : null),
-        ...snapStart,
+        ...snapMain,
         minWidth: 0,
         width: '100%',
         maxWidth: '100%',
@@ -743,6 +872,8 @@ function RevealRowInner({
     <Element
       // biome-ignore lint/suspicious/noExplicitAny: Required for polymorphic ref compatibility
       ref={containerRef as any}
+      // Firefox makes every scroller a Tab stop; here its buttons already are.
+      tabIndex={-1}
       data-reveal-mode={mode}
       data-action-placement={actionPlacement}
       data-reveal-position={settledPosition}
@@ -751,6 +882,8 @@ function RevealRowInner({
       onClickCapture={onClickCapture}
       onFocus={handleRootFocus}
       onBlur={handleRootBlur}
+      onTouchStart={handleTouchStart}
+      onWheel={handleWheel}
       style={{
         ...(disabled ? rootScrollStyleDisabled : rootScrollStyle),
         ...style,

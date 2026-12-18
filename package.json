@@ -24,10 +24,12 @@
     "dev": "tsup --watch",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:size": "node scripts/size.mjs",
+    "test:e2e": "playwright test --config e2e"
   },
   "keywords": [
     "react",
@@ -56,16 +58,20 @@
     "react-dom": ">=18.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.0",
     "@storybook/addon-a11y": "^11.0.1",
     "@storybook/react-vite": "^11.0.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitest/coverage-istanbul": "^5.0.1",
+    "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

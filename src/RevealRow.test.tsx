@@ -621,6 +621,27 @@ describe('RevealRow', () => {
       expect(screen.getByText('Pin')).toBeInTheDocument()
     })
 
+    it('delivers clicks to a custom handle, even after a swipe', () => {
+      const onMore = vi.fn()
+      const { container } = render(
+        <RevealRow
+          right={<button type="button">Delete</button>}
+          handle={
+            <button type="button" onClick={onMore}>
+              More
+            </button>
+          }
+        >
+          <div>Content</div>
+        </RevealRow>,
+      )
+      const root = container.firstChild as HTMLElement
+      root.scrollLeft = 80
+      fireEvent.scroll(root)
+      fireEvent.click(screen.getByText('More'))
+      expect(onMore).toHaveBeenCalledTimes(1)
+    })
+
     it('delivers clicks to every action button, even after a swipe', () => {
       const onDelete = vi.fn()
       const onPin = vi.fn()
@@ -923,7 +944,7 @@ describe('RevealRow', () => {
 
       expect(root).toHaveAttribute('data-action-placement', 'behind')
       expect(right.style.position).toBe('sticky')
-      expect(right.style.right).toBe('0px')
+      expect(right.style.insetInlineEnd).toBe('0px')
       expect(Number(right.style.zIndex)).toBeLessThan(Number(main.style.zIndex))
       expect(main.style.position).toBe('relative')
     })
@@ -1033,7 +1054,7 @@ describe('RevealRow', () => {
       })
       const left = root.querySelector('[data-reveal-row-left]') as HTMLElement
       expect(left.style.position).toBe('sticky')
-      expect(left.style.left).toBe('0px')
+      expect(left.style.insetInlineStart).toBe('0px')
       expect(root.style.gridTemplateColumns).toBe('80px 100%')
 
       handle.current?.reveal(REVEAL_POSITION.left)

@@ -64,7 +64,29 @@ Peer dependencies: `react`, `react-dom` (v18 or v19).
 
 ```tsx
 import { RevealRow } from '@present-day/reveal-row'
+import { useState } from 'react'
 
+export default function App() {
+  const [items, setItems] = useState(['Milk', 'Eggs', 'Bread'])
+
+  return items.map((item) => (
+    <RevealRow
+      key={item}
+      right={
+        <button onClick={() => setItems(items.filter((i) => i !== item))}>
+          Delete {item}
+        </button>
+      }
+    >
+      <p>{item}</p>
+    </RevealRow>
+  ))
+}
+```
+
+Swipe a row left to reveal its button. Pass `left`, `right` or both:
+
+```tsx
 // Right mode — swipe left to reveal
 <RevealRow right={<button onClick={handleDelete}>Delete</button>}>
   <MyRowContent />
@@ -171,29 +193,29 @@ Omit `mode` and it's inferred: both slots → `both`, only `left` → `left`, ot
 
 ## Props
 
-| Prop                | Type                            | Default                                   | Description                                                                                                      |
-| ------------------- | ------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `children`          | `ReactNode`                     | —                                         | Primary row content                                                                                              |
-| `left`              | `ReactNode`                     | —                                         | Leading action column                                                                                            |
-| `right`             | `ReactNode`                     | —                                         | Trailing action column                                                                                           |
-| `mode`              | `'left' \| 'right' \| 'both'`   | inferred                                  | Override mode detection                                                                                          |
-| `actionPlacement`   | `'inline' \| 'behind'`          | `'inline'`                                | `behind` pins the actions under the row, which slides away to uncover them (see [Behind reveal](#behind-reveal)) |
-| `actionWidthLeft`   | `number`                        | auto (min 88px)                           | Fixed width (px) of the left column; omit to size to content                                                     |
-| `actionWidthRight`  | `number`                        | auto (min 88px)                           | Fixed width (px) of the right column; omit to size to content                                                    |
-| `classNames`        | `RevealRowClassNames`           | `{}`                                      | Class names for each sub-element                                                                                 |
-| `showHandle`        | `boolean`                       | `true`                                    | Render the default 6-dot drag affordance                                                                         |
-| `handle`            | `ReactNode`                     | —                                         | Replace the default handle with custom content                                                                   |
-| `handlePosition`    | `'start' \| 'end'`              | `'start'` in left mode, `'end'` otherwise | Where the handle strip sits in the row                                                                           |
-| `handleTitle`       | `string`                        | `'Drag horizontally…'`                    | Tooltip on the default handle                                                                                    |
-| `handleAriaLabel`   | `string`                        | `'Drag horizontally…'`                    | Screen-reader text on the default handle                                                                         |
-| `peekOnHandleTap`   | `boolean`                       | `true`                                    | Tapping the handle briefly peeks the actions and springs back, hinting at the swipe gesture                      |
-| `onRevealChange`    | `(pos: RevealPosition) => void` | —                                         | Fires when the settled position changes (debounced)                                                              |
-| `onScroll`          | `UIEventHandler`                | —                                         | Raw scroll events                                                                                                |
-| `disabled`          | `boolean`                       | `false`                                   | Disables swiping                                                                                                 |
-| `resetWhenDisabled` | `boolean`                       | `true`                                    | Snap closed when `disabled` becomes true                                                                         |
-| `isActive`          | `boolean`                       | `false`                                   | Snap closed (e.g. another row was selected)                                                                      |
-| `className`         | `string`                        | —                                         | Added to the root scroll element                                                                                 |
-| `style`             | `CSSProperties`                 | —                                         | Added to the root scroll element                                                                                 |
+| Prop                | Type                            | Default                                   | Description                                                                                                                       |
+| ------------------- | ------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `children`          | `ReactNode`                     | —                                         | Primary row content                                                                                                               |
+| `left`              | `ReactNode`                     | —                                         | Leading action column                                                                                                             |
+| `right`             | `ReactNode`                     | —                                         | Trailing action column                                                                                                            |
+| `mode`              | `'left' \| 'right' \| 'both'`   | inferred                                  | Override mode detection                                                                                                           |
+| `actionPlacement`   | `'inline' \| 'behind'`          | `'inline'`                                | `behind` pins the actions under the row, which slides away to uncover them (see [Behind reveal](#behind-reveal))                  |
+| `actionWidthLeft`   | `number`                        | auto (min 88px)                           | Fixed width (px) of the left column; omit to size to content                                                                      |
+| `actionWidthRight`  | `number`                        | auto (min 88px)                           | Fixed width (px) of the right column; omit to size to content                                                                     |
+| `classNames`        | `RevealRowClassNames`           | `{}`                                      | Class names for each sub-element                                                                                                  |
+| `showHandle`        | `boolean`                       | `true`                                    | Render the default 6-dot drag affordance                                                                                          |
+| `handle`            | `ReactNode`                     | —                                         | Replace the default handle with custom content. A button in it gets its clicks; the row peeks too unless `peekOnHandleTap` is off |
+| `handlePosition`    | `'start' \| 'end'`              | `'start'` in left mode, `'end'` otherwise | Where the handle strip sits in the row                                                                                            |
+| `handleTitle`       | `string`                        | `'Drag horizontally…'`                    | Tooltip on the default handle                                                                                                     |
+| `handleAriaLabel`   | `string`                        | `'Drag horizontally…'`                    | Screen-reader text on the default handle                                                                                          |
+| `peekOnHandleTap`   | `boolean`                       | `true`                                    | Tapping the handle briefly peeks the actions and springs back, hinting at the swipe gesture                                       |
+| `onRevealChange`    | `(pos: RevealPosition) => void` | —                                         | Fires when the settled position changes (debounced)                                                                               |
+| `onScroll`          | `UIEventHandler`                | —                                         | Raw scroll events                                                                                                                 |
+| `disabled`          | `boolean`                       | `false`                                   | Disables swiping                                                                                                                  |
+| `resetWhenDisabled` | `boolean`                       | `true`                                    | Snap closed when `disabled` becomes true                                                                                          |
+| `isActive`          | `boolean`                       | `false`                                   | Snap closed (e.g. another row was selected)                                                                                       |
+| `className`         | `string`                        | —                                         | Added to the root scroll element                                                                                                  |
+| `style`             | `CSSProperties`                 | —                                         | Added to the root scroll element                                                                                                  |
 
 ## Ref API
 
@@ -282,6 +304,8 @@ Set it on `:root` or any ancestor: `[data-reveal-mode] { --reveal-row-action-min
 bun run storybook   # http://localhost:6006 (toolbar: Theme)
 bun run test
 bun run build
+bun run test:e2e   # Chromium, Firefox and WebKit; run `bunx playwright install` once first
+bun run test:size   # fails when the gzipped size is over its budget
 ```
 
 **Testing on a phone** — swipe gestures are easiest to judge without the Storybook manager UI around the story. Open a story's standalone iframe instead, e.g. `http://<your-lan-ip>:6006/iframe.html?id=revealrow--multiple-actions` locally, or [the deployed one](https://present-day.github.io/reveal-row/iframe.html?id=revealrow--multiple-actions). Every story shows its own event log at the bottom of the screen.
