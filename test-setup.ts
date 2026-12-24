@@ -1,4 +1,8 @@
+import { configure } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
+
+// `bun run test:strict` runs every test as React's StrictMode would in development.
+if (process.env.REACT_STRICT) configure({ reactStrictMode: true })
 
 // Mock requestAnimationFrame and cancelAnimationFrame for tests
 if (typeof globalThis.requestAnimationFrame === 'undefined') {
