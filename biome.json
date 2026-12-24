@@ -7,7 +7,7 @@
   },
 
   "files": {
-    "includes": ["**", "!!**/dist", "!!**/storybook-static"]
+    "includes": ["**", "!!**/dist", "!!**/storybook-static", "!CHANGELOG.md"]
   },
 
   "formatter": {
