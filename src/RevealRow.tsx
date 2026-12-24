@@ -14,7 +14,6 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -37,6 +36,7 @@ import {
   type RevealRowHandle,
   type RevealRowProps,
 } from './types'
+import { useIsoLayoutEffect } from './useIsoLayoutEffect'
 
 function cx(...parts: (string | undefined)[]) {
   return parts.filter(Boolean).join(' ')
@@ -669,7 +669,7 @@ function RevealRowInner({
     [closeRow],
   )
 
-  useLayoutEffect(() => {
+  useIsoLayoutEffect(() => {
     if (mode === REVEAL_MODE.right) {
       return
     }
