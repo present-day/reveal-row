@@ -32,6 +32,7 @@
     "format": "biome check --write .",
     "type-check": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
+    "test:strict": "REACT_STRICT=1 vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:size": "node scripts/size.mjs",
