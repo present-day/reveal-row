@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RevealRow } from './RevealRow'
@@ -1761,6 +1762,46 @@ describe('RevealRow', () => {
       )
 
       expect(onRevealChange).not.toHaveBeenCalled()
+    })
+
+    it('stays closed when isActive interrupts a reveal', () => {
+      vi.useFakeTimers()
+      const ref = createRef<RevealRowHandle>()
+      const onRevealChange = vi.fn()
+      const tree = (isActive: boolean) => (
+        <RevealRow
+          ref={ref}
+          right={<div>Right</div>}
+          isActive={isActive}
+          onRevealChange={onRevealChange}
+        >
+          <div>Content</div>
+        </RevealRow>
+      )
+      const { container, rerender } = render(tree(false))
+      const root = container.firstChild as HTMLElement
+      ref.current?.reveal('right')
+      vi.advanceTimersByTime(60)
+      expect(root.scrollLeft).toBeGreaterThan(0)
+      rerender(tree(true))
+      vi.advanceTimersByTime(1000)
+      vi.useRealTimers()
+      expect(root.scrollLeft).toBe(0)
+      expect(root.style.scrollSnapType).toBe('x mandatory')
+      expect(onRevealChange.mock.calls).toEqual([['center']])
+    })
+
+    it('leaves an active row open when its parent re-renders', () => {
+      const tree = () => (
+        <RevealRow right={<div>Right</div>} isActive onRevealChange={() => {}}>
+          <div>Content</div>
+        </RevealRow>
+      )
+      const { container, rerender } = render(tree())
+      const root = container.firstChild as HTMLElement
+      root.scrollLeft = 100
+      rerender(tree())
+      expect(root.scrollLeft).toBe(100)
     })
 
     it('resets when isActive becomes true', () => {

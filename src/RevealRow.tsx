@@ -275,26 +275,19 @@ function RevealRowInner({
     )
   }, [getWL, getWR, mode])
 
-  const emitReveal = useCallback(
-    (position: RevealPosition) => {
-      setSettledPosition(position)
-      if (lastEmitted.current === position) return
-      lastEmitted.current = position
-      onRevealChange?.(position)
-    },
-    [onRevealChange],
-  )
+  // Read when it fires, so an inline callback doesn't rerun the effects that
+  // close an active or disabled row.
+  const onRevealChangeRef = useRef(onRevealChange)
+  useEffect(() => {
+    onRevealChangeRef.current = onRevealChange
+  })
 
-  const scrollToClosed = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    const m = getMaxScroll(el)
-    const closed = getScrollClosed(getWL(), getWR(), m, mode)
-
-    // For immediate scroll, we can use the default behavior
-    // CSS scroll snap will handle the final positioning
-    setOffset(el, closed)
-  }, [getWL, getWR, mode])
+  const emitReveal = useCallback((position: RevealPosition) => {
+    setSettledPosition(position)
+    if (lastEmitted.current === position) return
+    lastEmitted.current = position
+    onRevealChangeRef.current?.(position)
+  }, [])
 
   const cancelPeek = useCallback(() => {
     if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current)
@@ -405,6 +398,16 @@ function RevealRowInner({
     },
     [],
   )
+
+  const scrollToClosed = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    cancelPeek()
+    scrollToPosition(
+      getScrollClosed(getWL(), getWR(), getMaxScroll(el), mode),
+      ANIMATION_PRESETS.none,
+    )
+  }, [cancelPeek, getWL, getWR, mode, scrollToPosition])
 
   // Briefly scroll partway into an action column and spring back, teaching
   // the swipe affordance without committing to a revealed state. Returns
