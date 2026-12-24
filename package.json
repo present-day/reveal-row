@@ -34,7 +34,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:size": "node scripts/size.mjs",
-    "test:e2e": "playwright test --config e2e"
+    "test:e2e": "playwright test --config e2e",
+    "test:nightly": "NIGHTLY=1 playwright test --config e2e"
   },
   "keywords": [
     "react",
